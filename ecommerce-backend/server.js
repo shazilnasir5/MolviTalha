@@ -6,12 +6,35 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const xlsx = require('xlsx');
 
-// Firebase Admin SDK (Version 14 compatible)
+// Firebase Admin SDK
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 
-const serviceAccount = require('./serviceAccountKey.json');
+// Get Firebase private key parts
+const privateKeyParts = Object.keys(process.env)
+  .filter(key => /^FIREBASE_PRIVATE_KEY_\d+$/.test(key))
+  .sort((a, b) => {
+    return Number(a.split('_').pop()) - Number(b.split('_').pop());
+  })
+  .map(key => process.env[key]);
 
+// Check credentials
+if (
+  !process.env.FIREBASE_PROJECT_ID ||
+  !process.env.FIREBASE_CLIENT_EMAIL ||
+  privateKeyParts.length === 0
+) {
+  throw new Error('Firebase environment variables are missing.');
+}
+
+// Firebase service account
+const serviceAccount = {
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+  privateKey: privateKeyParts.join('').replace(/\\n/g, '\n')
+};
+
+// Initialize Firebase
 initializeApp({
   credential: cert(serviceAccount)
 });
