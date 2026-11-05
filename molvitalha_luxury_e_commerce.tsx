@@ -135,7 +135,7 @@ type CustomerFeedback = {
 // Initial Catalog Data
 const INITIAL_PRODUCTS: Product[] = [
   {
-    id: 'prod-1',
+    id: 'prod-2',
     name: 'Wild Acacia Flower Honey',
     category: 'Honey',
     price: 3200,
@@ -149,21 +149,21 @@ const INITIAL_PRODUCTS: Product[] = [
     variants: ['500g Glass Jar', '1000g Jar']
   },
   {
-    id: 'prod-2',
+    id: 'prod-3',
     name: 'Gold Grade Himalayan Shilajit (Silajeet)',
     category: 'Silajeet',
     price: 3800,
     originalPrice: 4800,
     rating: 5.0,
     reviews: 210,
-    image: 'Product 3.png',
+    image: '/Product%203.png',
     description: 'Authentic 100% pure Himalayan Shilajit resin purified through traditional sun-dried methodology. Contains 85+ trace minerals & high fulvic acid for maximum daily energy and stamina.',
     badge: 'Triple Purified',
     inStock: true,
     variants: ['15g Mineral Pot', '30g Gold Reserve']
   },
   {
-    id: 'prod-3',
+    id: 'prod-4',
     name: 'Super Negin Royal Irani Saffron (Zafran)',
     category: 'Saffron (Zafran)',
     price: 1850,
@@ -177,7 +177,7 @@ const INITIAL_PRODUCTS: Product[] = [
     variants: ['1 Gram', '2 Grams', '5 Grams Box']
   },
   {
-    id: 'prod-4',
+    id: 'prod-5',
     name: 'MolviTalha Artisanal Attar & Fragrance Collection',
     category: 'Attar & Perfumes',
     price: 2800,
@@ -249,9 +249,9 @@ export default function App() {
     return storedProducts
       .filter(product => product.id !== 'prod-1')
       .map(product => product.id === 'prod-3'
-        ? { ...product, image: '/product-3-image.png' }
+        ? { ...product, image: '/Product%203.png' }
         : product.id === 'prod-4'
-          ? { ...product, image: '/product-4-image.png' }
+          ? { ...product, image: '/product-7-image.png' }
           : product);
   });
 
@@ -268,9 +268,9 @@ export default function App() {
     return storedCart
       .filter(item => item.id !== 'prod-1')
       .map(item => item.id === 'prod-3'
-        ? { ...item, image: '/product-3-image.png' }
+        ? { ...item, image: '/Product%203.png' }
         : item.id === 'prod-4'
-          ? { ...item, image: '/product-4-image.png' }
+          ? { ...item, image: '/product-7-image.png' }
           : item);
   });
 
