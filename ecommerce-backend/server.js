@@ -17,12 +17,13 @@ const privateKeyParts = Object.keys(process.env)
     return Number(a.split('_').pop()) - Number(b.split('_').pop());
   })
   .map(key => process.env[key]);
+const firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY || privateKeyParts.join('');
 
 // Check credentials
 if (
   !process.env.FIREBASE_PROJECT_ID ||
   !process.env.FIREBASE_CLIENT_EMAIL ||
-  privateKeyParts.length === 0
+  !firebasePrivateKey.trim()
 ) {
   throw new Error('Firebase environment variables are missing.');
 }
@@ -31,7 +32,7 @@ if (
 const serviceAccount = {
   projectId: process.env.FIREBASE_PROJECT_ID,
   clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-  privateKey: privateKeyParts.join('').replace(/\\n/g, '\n')
+  privateKey: firebasePrivateKey.replace(/\\n/g, '\n')
 };
 
 // Initialize Firebase
@@ -46,8 +47,32 @@ const Feedback = require('./models/Feedback');
 const app = express();
 
 // Middlewares
-app.use(cors());
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(null, false);
+  }
+}));
 app.use(express.json());
+
+app.use(async (req, res, next) => {
+  try {
+    await connectToDatabase();
+    next();
+  } catch (error) {
+    console.error('DB Error:', error);
+    res.status(503).json({ message: 'Database connection failed.' });
+  }
+});
+
 // Backend health check
 app.get('/', (req, res) => {
   res.status(200).json({
@@ -122,9 +147,23 @@ const requireAdmin = (req, res, next) => {
 const MONGO_URI =
   process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/molvitalha_db';
 
-mongoose.connect(MONGO_URI)
-  .then(() => console.log('MongoDB Connected Successfully!'))
-  .catch(err => console.error('DB Error:', err));
+let mongoConnectionPromise;
+const connectToDatabase = () => {
+  if (mongoose.connection.readyState === 1) {
+    return Promise.resolve();
+  }
+
+  if (!mongoConnectionPromise) {
+    mongoConnectionPromise = mongoose.connect(MONGO_URI)
+      .then(() => console.log('MongoDB Connected Successfully!'))
+      .catch(error => {
+        mongoConnectionPromise = undefined;
+        throw error;
+      });
+  }
+
+  return mongoConnectionPromise;
+};
 
 // =====================================
 // PRODUCT ROUTES
@@ -417,8 +456,11 @@ app.get('/api/orders/export', verifyFirebaseToken, requireAdmin, async (req, res
 // START SERVER
 // =====================================
 
-const PORT = process.env.PORT || 5000;
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+module.exports = app;

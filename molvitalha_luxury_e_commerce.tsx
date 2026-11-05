@@ -29,6 +29,8 @@ import {
   Edit3
 } from 'lucide-react';
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000' : '')).replace(/\/+$/, '');
+
 // Get Firebase ID token for secure Admin API requests
 const getAdminAuthHeaders = async (): Promise<HeadersInit> => {
   const currentUser = auth.currentUser;
@@ -345,7 +347,7 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
 
-    fetch('http://localhost:5000/api/feedback')
+    fetch(`${API_BASE_URL}/api/feedback`)
       .then(async response => {
         if (!response.ok) {
           throw new Error('Failed to load customer feedback.');
@@ -476,7 +478,7 @@ export default function App() {
 
     setIsSubmittingFeedback(true);
     try {
-      const response = await fetch('http://localhost:5000/api/feedback', {
+      const response = await fetch(`${API_BASE_URL}/api/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -549,7 +551,7 @@ export default function App() {
     };
 
     try {
-      const response = await fetch('http://localhost:5000/api/orders', {
+      const response = await fetch(`${API_BASE_URL}/api/orders`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json' 
@@ -648,7 +650,7 @@ export default function App() {
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
     try {
       const response = await fetch(
-        `http://localhost:5000/api/orders/${orderId}`,
+        `${API_BASE_URL}/api/orders/${orderId}`,
         {
           method: 'PATCH',
           headers: await getAdminAuthHeaders(),
@@ -676,7 +678,7 @@ export default function App() {
   const updateFeedbackVerification = async (feedbackId: string, isVerifiedBuyer: boolean) => {
     try {
       const response = await fetch(
-        `http://localhost:5000/api/feedback/${feedbackId}/verification`,
+        `${API_BASE_URL}/api/feedback/${feedbackId}/verification`,
         {
           method: 'PATCH',
           headers: await getAdminAuthHeaders(),
@@ -723,7 +725,7 @@ export default function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/products/${productId}`,
+        `${API_BASE_URL}/api/products/${productId}`,
         {
           method: 'PATCH',
           headers: await getAdminAuthHeaders(),
@@ -836,7 +838,7 @@ export default function App() {
 
     try {
       if (editingProductId) {
-        const res = await fetch(`http://localhost:5000/api/products/${editingProductId}`, {
+        const res = await fetch(`${API_BASE_URL}/api/products/${editingProductId}`, {
           method: 'PUT',
           headers: await getAdminAuthHeaders(),
           body: JSON.stringify(newProductData)
@@ -854,7 +856,7 @@ export default function App() {
           showToast('Product updated locally!');
         }
       } else {
-        const res = await fetch('http://localhost:5000/api/products', {
+        const res = await fetch(`${API_BASE_URL}/api/products`, {
           method: 'POST',
           headers: await getAdminAuthHeaders(),
           body: JSON.stringify(newProductData)
@@ -896,7 +898,7 @@ export default function App() {
     if (window.confirm(`Are you sure you want to delete "${product.name}"?`)) {
       try {
         const response = await fetch(
-          `http://localhost:5000/api/products/${productId}`,
+          `${API_BASE_URL}/api/products/${productId}`,
           {
             method: 'DELETE',
             headers: await getAdminAuthHeaders()
@@ -920,7 +922,7 @@ export default function App() {
   const exportOrdersToExcel = async () => {
     try {
       const response = await fetch(
-        'http://localhost:5000/api/orders/export',
+        `${API_BASE_URL}/api/orders/export`,
         {
           headers: await getAdminAuthHeaders()
         }
