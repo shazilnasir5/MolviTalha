@@ -4,4 +4,4 @@ dist/
 .env.*
 !.env.example
 
-ecommerce-backend/serviceAccountKey.json
+**/serviceAccountKey*.json
