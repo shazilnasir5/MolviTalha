@@ -48,6 +48,16 @@ const app = express();
 // Middlewares
 app.use(cors());
 app.use(express.json());
+// Backend health check
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'MolviTalha Backend is Running!',
+    database: mongoose.connection.readyState === 1
+      ? 'MongoDB Connected'
+      : 'MongoDB Not Connected'
+  });
+});
 
 // =====================================
 // FIREBASE AUTHENTICATION MIDDLEWARE
