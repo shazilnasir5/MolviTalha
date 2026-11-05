@@ -1,0 +1,391 @@
+
+require('dotenv').config();
+
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const xlsx = require('xlsx');
+
+// Firebase Admin SDK (Version 14 compatible)
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
+
+const serviceAccount = require('./serviceAccountKey.json');
+
+initializeApp({
+  credential: cert(serviceAccount)
+});
+
+const Product = require('./models/Product');
+const Order = require('./models/Order');
+const Feedback = require('./models/Feedback');
+
+const app = express();
+
+// Middlewares
+app.use(cors());
+app.use(express.json());
+
+// =====================================
+// FIREBASE AUTHENTICATION MIDDLEWARE
+// =====================================
+
+const verifyFirebaseToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization || '';
+
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({
+      message: 'Authentication required. Please login.'
+    });
+  }
+
+  const idToken = authHeader.slice(7);
+
+  try {
+    const decodedToken = await getAuth().verifyIdToken(idToken);
+
+    req.user = decodedToken;
+
+    next();
+  } catch (error) {
+    console.error('Firebase token verification failed:', error.message);
+
+    return res.status(401).json({
+      message: 'Invalid or expired authentication token.'
+    });
+  }
+};
+
+// =====================================
+// ADMIN AUTHORIZATION MIDDLEWARE
+// =====================================
+
+const requireAdmin = (req, res, next) => {
+  const adminEmail = process.env.ADMIN_EMAIL;
+
+  if (!adminEmail) {
+    return res.status(500).json({
+      message: 'Admin email is not configured on the server.'
+    });
+  }
+
+  if (
+    !req.user ||
+    !req.user.email ||
+    req.user.email.toLowerCase() !== adminEmail.trim().toLowerCase()
+  ) {
+    return res.status(403).json({
+      message: 'Access denied. Admin only.'
+    });
+  }
+
+  next();
+};
+
+// =====================================
+// MONGODB CONNECTION
+// =====================================
+
+const MONGO_URI =
+  process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/molvitalha_db';
+
+mongoose.connect(MONGO_URI)
+  .then(() => console.log('MongoDB Connected Successfully!'))
+  .catch(err => console.error('DB Error:', err));
+
+// =====================================
+// PRODUCT ROUTES
+// =====================================
+
+// Public: Get all products
+app.get('/api/products', async (req, res) => {
+  try {
+    const products = await Product.find();
+    res.json(products);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin only: Add product
+app.post('/api/products', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const newProduct = new Product(req.body);
+    await newProduct.save();
+
+    res.status(201).json(newProduct);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Admin only: Update product
+app.put('/api/products/:id', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const updatedProduct = await Product.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedProduct) {
+      return res.status(404).json({
+        message: 'Product not found.'
+      });
+    }
+
+    res.json(updatedProduct);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Admin only: Partial update / stock status
+app.patch('/api/products/:id', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const updatedProduct = await Product.findByIdAndUpdate(
+      req.params.id,
+      { $set: req.body },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedProduct) {
+      return res.status(404).json({
+        message: 'Product not found.'
+      });
+    }
+
+    res.json(updatedProduct);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Admin only: Delete product
+app.delete('/api/products/:id', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const deletedProduct = await Product.findByIdAndDelete(req.params.id);
+
+    if (!deletedProduct) {
+      return res.status(404).json({
+        message: 'Product not found.'
+      });
+    }
+
+    res.json({
+      message: 'Product deleted successfully'
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// =====================================
+// CUSTOMER FEEDBACK ROUTES
+// =====================================
+
+app.get('/api/feedback', async (req, res) => {
+  try {
+    const feedback = await Feedback.find({ purchaseVerified: true })
+      .select('name city text rating product purchaseVerified isVerifiedBuyer createdAt')
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    res.json(feedback);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/feedback', async (req, res) => {
+  try {
+    const { name, city, text, rating, product, phone } = req.body;
+
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.trim().length > 60 ||
+      typeof phone !== 'string' ||
+      !phone.trim() ||
+      phone.trim().length > 24 ||
+      typeof text !== 'string' ||
+      !text.trim() ||
+      text.trim().length > 500 ||
+      !Number.isInteger(Number(rating)) ||
+      Number(rating) < 1 ||
+      Number(rating) > 5 ||
+      (city !== undefined && (typeof city !== 'string' || city.trim().length > 60)) ||
+      (product !== undefined && (typeof product !== 'string' || product.trim().length > 120))
+    ) {
+      return res.status(400).json({ message: 'Please provide valid feedback details.' });
+    }
+
+    const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const deliveredOrders = await Order.find({
+      customerName: { $regex: `^${escapeRegex(name.trim())}$`, $options: 'i' },
+      status: { $in: ['Delivered', 'Completed'] }
+    }).select('phone items');
+    const normalizePhone = value => value.replace(/\D/g, '').replace(/^0/, '92');
+    const normalizedPhone = normalizePhone(phone.trim());
+    const matchingOrder = deliveredOrders.find(order =>
+      normalizePhone(order.phone) === normalizedPhone &&
+      (
+        typeof product !== 'string' ||
+        !product.trim() ||
+        order.items.some(item =>
+          typeof item.productName === 'string' &&
+          item.productName.trim().toLowerCase() === product.trim().toLowerCase()
+        )
+      )
+    );
+
+    if (!matchingOrder) {
+      return res.status(403).json({
+        message: 'We could not verify a delivered order for these details. Reviews are only available to customers who purchased this product.'
+      });
+    }
+
+    const newFeedback = new Feedback({
+      name: name.trim(),
+      city: typeof city === 'string' ? city.trim() : '',
+      text: text.trim(),
+      rating: Number(rating),
+      product: typeof product === 'string' ? product.trim() : '',
+      purchaseVerified: true,
+      isVerifiedBuyer: false
+    });
+
+    await newFeedback.save();
+    res.status(201).json(newFeedback);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.patch('/api/feedback/:id/verification', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    if (typeof req.body.isVerifiedBuyer !== 'boolean') {
+      return res.status(400).json({ message: 'isVerifiedBuyer must be a boolean.' });
+    }
+
+    const feedback = await Feedback.findOneAndUpdate(
+      { _id: req.params.id, purchaseVerified: true },
+      { $set: { isVerifiedBuyer: req.body.isVerifiedBuyer } },
+      { new: true, runValidators: true }
+    );
+
+    if (!feedback) {
+      return res.status(404).json({ message: 'Feedback not found.' });
+    }
+
+    res.json(feedback);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// =====================================
+// ORDER ROUTES
+// =====================================
+
+// Public: Customer can place an order
+app.post('/api/orders', async (req, res) => {
+  try {
+    const newOrder = new Order(req.body);
+    await newOrder.save();
+
+    res.status(201).json({
+      message: 'Order placed successfully',
+      order: newOrder
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Admin only: Get all orders
+app.get('/api/orders', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const orders = await Order.find().sort({ createdAt: -1 });
+    res.json(orders);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin only: Update order status
+app.patch('/api/orders/:id', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const updatedOrder = await Order.findByIdAndUpdate(
+      req.params.id,
+      { $set: req.body },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedOrder) {
+      return res.status(404).json({
+        message: 'Order not found.'
+      });
+    }
+
+    res.json(updatedOrder);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// =====================================
+// EXCEL EXPORT ROUTE
+// =====================================
+
+// Admin only: Export orders to Excel
+app.get('/api/orders/export', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const orders = await Order.find();
+
+    const excelData = orders.map(order => ({
+      'Order ID': order._id.toString(),
+      'Customer Name': order.customerName,
+      'Phone': order.phone,
+      'City': order.city || 'N/A',
+      'Address': order.address,
+      'Total Amount': order.totalAmount,
+      'Status': order.status,
+      'Date': order.createdAt
+    }));
+
+    const worksheet = xlsx.utils.json_to_sheet(excelData);
+    const workbook = xlsx.utils.book_new();
+
+    xlsx.utils.book_append_sheet(workbook, worksheet, 'Orders');
+
+    const buffer = xlsx.write(workbook, {
+      type: 'buffer',
+      bookType: 'xlsx'
+    });
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename=Orders.xlsx'
+    );
+
+    res.send(buffer);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// =====================================
+// START SERVER
+// =====================================
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
