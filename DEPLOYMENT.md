@@ -27,8 +27,10 @@ Authentication remains in use for admin sign-in.
    domains if it is not already listed.
 
 For local development, set `VITE_API_URL=http://localhost:5000` in `.env.local`
-and run the Express server from `ecommerce-backend` with the required backend
-environment variables.
+and run the Express server from `ecommerce-backend`. Firebase credentials can
+be supplied with the environment variables above, or by placing the
+Firebase service-account file at `ecommerce-backend/serviceAccountKey.json`.
+That file is ignored by Git and must never be committed.
 
 Never put Firebase Admin private keys or MongoDB credentials in frontend
 variables, source files, or a public repository. The frontend Firebase config

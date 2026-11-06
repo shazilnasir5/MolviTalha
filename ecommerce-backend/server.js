@@ -1,6 +1,8 @@
 
 require('dotenv').config();
 
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -19,21 +21,52 @@ const privateKeyParts = Object.keys(process.env)
   .map(key => process.env[key]);
 const firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY || privateKeyParts.join('');
 
-// Check credentials
-if (
-  !process.env.FIREBASE_PROJECT_ID ||
-  !process.env.FIREBASE_CLIENT_EMAIL ||
-  !firebasePrivateKey.trim()
-) {
-  throw new Error('Firebase environment variables are missing.');
-}
+const hasFirebaseEnvironmentCredentials = Boolean(
+  process.env.FIREBASE_PROJECT_ID ||
+  process.env.FIREBASE_CLIENT_EMAIL ||
+  firebasePrivateKey.trim()
+);
+let serviceAccount;
 
-// Firebase service account
-const serviceAccount = {
-  projectId: process.env.FIREBASE_PROJECT_ID,
-  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-  privateKey: firebasePrivateKey.replace(/\\n/g, '\n')
-};
+if (
+  process.env.FIREBASE_PROJECT_ID &&
+  process.env.FIREBASE_CLIENT_EMAIL &&
+  firebasePrivateKey.trim()
+) {
+  serviceAccount = {
+    projectId: process.env.FIREBASE_PROJECT_ID,
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+    privateKey: firebasePrivateKey.replace(/\\n/g, '\n')
+  };
+} else if (hasFirebaseEnvironmentCredentials) {
+  throw new Error(
+    'Firebase credentials are incomplete. Set FIREBASE_PROJECT_ID, ' +
+    'FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY.'
+  );
+} else {
+  const serviceAccountPath = path.resolve(__dirname, 'serviceAccountKey.json');
+
+  if (!fs.existsSync(serviceAccountPath)) {
+    throw new Error(
+      'Firebase credentials are missing. Set FIREBASE_PROJECT_ID, ' +
+      'FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY, or place the ' +
+      'Firebase service-account file at ecommerce-backend/serviceAccountKey.json.'
+    );
+  }
+
+  serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
+
+  if (
+    !serviceAccount.project_id ||
+    !serviceAccount.client_email ||
+    !serviceAccount.private_key
+  ) {
+    throw new Error(
+      'The project-root serviceAccountKey.json is missing project_id, ' +
+      'client_email, or private_key.'
+    );
+  }
+}
 
 // Initialize Firebase
 initializeApp({
