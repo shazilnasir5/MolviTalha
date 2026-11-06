@@ -7,8 +7,8 @@ Authentication remains in use for admin sign-in.
 ## Configure Vercel
 
 1. In Vercel, keep the project root directory at the repository root. The
-   included `vercel.json` builds the Vite app, while `api/[...path].js` routes
-   API requests to the Express application.
+   included `vercel.json` builds the Vite app from `fronted` and runs the
+   Express API from `ecommerce-backend`.
 2. In **Project Settings → Environment Variables**, add these values for
    Production (and Preview if you use preview deployments):
    - `MONGO_URI`: MongoDB Atlas connection string. Configure Atlas Network
@@ -26,11 +26,12 @@ Authentication remains in use for admin sign-in.
 4. Add the deployed Vercel domain to Firebase Authentication's authorized
    domains if it is not already listed.
 
-For local development, set `VITE_API_URL=http://localhost:5000` in `.env.local`
-and run the Express server from `ecommerce-backend`. Firebase credentials can
-be supplied with the environment variables above, or by placing the
-Firebase service-account file at `ecommerce-backend/serviceAccountKey.json`.
-That file is ignored by Git and must never be committed.
+For local development, set `VITE_API_URL=http://localhost:5000` in
+`fronted/.env.local`, run the frontend commands from `fronted`, and run the
+Express server from `ecommerce-backend`. Firebase credentials can be supplied
+with the environment variables above, or by placing the Firebase service-account
+file at `ecommerce-backend/serviceAccountKey.json`. That file is ignored by Git
+and must never be committed.
 
 Never put Firebase Admin private keys or MongoDB credentials in frontend
 variables, source files, or a public repository. The frontend Firebase config
