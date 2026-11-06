@@ -177,10 +177,14 @@ const requireAdmin = (req, res, next) => {
 // MONGODB CONNECTION
 // =====================================
 
-const MONGO_URI =
-  process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/molvitalha_db';
+const MONGO_URI = process.env.MONGODB_URI;
+
+if (!MONGO_URI) {
+  throw new Error('MONGODB_URI is missing from environment variables.');
+}
 
 let mongoConnectionPromise;
+
 const connectToDatabase = () => {
   if (mongoose.connection.readyState === 1) {
     return Promise.resolve();
@@ -188,9 +192,12 @@ const connectToDatabase = () => {
 
   if (!mongoConnectionPromise) {
     mongoConnectionPromise = mongoose.connect(MONGO_URI)
-      .then(() => console.log('MongoDB Connected Successfully!'))
+      .then(() => {
+        console.log('MongoDB Connected Successfully!');
+      })
       .catch(error => {
-        mongoConnectionPromise = undefined;
+        mongoConnectionPromise = null;
+        console.error('MongoDB Connection Error:', error.message);
         throw error;
       });
   }
