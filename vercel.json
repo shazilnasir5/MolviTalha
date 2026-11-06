@@ -7,9 +7,10 @@
       "framework": "vite"
     },
     "ecommerce-backend": {
-      "root": "ecommerce-backend",
-      "framework": "express"
-    }
+  "root": "ecommerce-backend",
+  "entrypoint": "server.js",
+  "framework": "express"
+}
   },
   "rewrites": [
     {
