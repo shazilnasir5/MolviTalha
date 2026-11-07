@@ -60,8 +60,6 @@ type Product = {
   category: string;
   price: number;
   originalPrice: number;
-  rating: number;
-  reviews: number;
   image: string;
   description: string;
   badge: string;
@@ -74,8 +72,6 @@ type Product = {
 type ProductForm = {
   name: string;
   category: string;
-  rating: string;
-  reviews: string;
   image: string;
   description: string;
   badge: string;
@@ -129,6 +125,8 @@ type Toast = {
   type: ToastType;
 };
 
+type FeedbackStatus = 'pending' | 'approved' | 'rejected';
+
 type CustomerFeedback = {
   id: string;
   name: string;
@@ -138,6 +136,7 @@ type CustomerFeedback = {
   product: string;
   purchaseVerified: boolean;
   isVerifiedBuyer: boolean;
+  status?: FeedbackStatus;
 };
 
 // Initial Catalog Data
@@ -148,8 +147,6 @@ const INITIAL_PRODUCTS: Product[] = [
     category: 'Honey',
     price: 3200,
     originalPrice: 3800,
-    rating: 4.8,
-    reviews: 94,
     image: 'https://images.unsplash.com/photo-1587049352851-8d4e89133924?auto=format&fit=crop&q=80&w=800',
     description: 'Light, crystal-clear organic wildflower honey with a delicate mild floral aroma and slow crystallization property. Harvested from wild mountain flora without pasteurization or thermal processing.',
     badge: 'Pure Organic',
@@ -162,8 +159,6 @@ const INITIAL_PRODUCTS: Product[] = [
     category: 'Silajeet',
     price: 3800,
     originalPrice: 4800,
-    rating: 5.0,
-    reviews: 210,
     image: '/Product%203.png',
     description: 'Authentic 100% pure Himalayan Shilajit resin purified through traditional sun-dried methodology. Contains 85+ trace minerals & high fulvic acid for maximum daily energy and stamina.',
     badge: 'Triple Purified',
@@ -176,8 +171,6 @@ const INITIAL_PRODUCTS: Product[] = [
     category: 'Saffron (Zafran)',
     price: 1850,
     originalPrice: 2200,
-    rating: 5.0,
-    reviews: 165,
     image: '/product-7-image.png',
     description: 'Premium All-Red Grade A1 Kashmiri Saffron. Intense floral aroma, vibrant golden color yield, and high crocin content for culinary, milk infusions, and natural health remedies.',
     badge: 'Grade A1',
@@ -190,8 +183,6 @@ const INITIAL_PRODUCTS: Product[] = [
     category: 'Attar & Perfumes',
     price: 2800,
     originalPrice: 3500,
-    rating: 4.9,
-    reviews: 312,
     image: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&q=80&w=800',
     description: 'Concentrated alcohol-free pure essential perfume oils. Long-lasting, regal projection handcrafted using rare botanicals, naturally extracted roses, and aged agarwood.',
     badge: 'Alcohol Free',
@@ -269,6 +260,9 @@ export default function App() {
   });
 
   const [customerFeedback, setCustomerFeedback] = useState<CustomerFeedback[]>([]);
+  const [adminFeedback, setAdminFeedback] = useState<CustomerFeedback[]>([]);
+  const [isLoadingAdminFeedback, setIsLoadingAdminFeedback] = useState(false);
+  const [feedbackUpdatingIds, setFeedbackUpdatingIds] = useState<string[]>([]);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     const saved = localStorage.getItem('molvitalha_cart');
@@ -305,8 +299,6 @@ export default function App() {
   const [productForm, setProductForm] = useState<ProductForm>({
     name: '',
     category: 'Honey',
-    rating: '5',
-    reviews: '0',
     image: '',
     description: '',
     badge: '',
@@ -363,7 +355,11 @@ export default function App() {
       })
       .then((feedback: Array<Omit<CustomerFeedback, 'id'> & { _id: string }>) => {
         if (isMounted) {
-          setCustomerFeedback(feedback.map(item => ({ ...item, id: item._id })));
+          setCustomerFeedback(feedback.filter(item => item.status === 'approved').map(item => ({
+            ...item,
+            id: item._id,
+            status: 'approved'
+          })));
         }
       })
       .catch(error => {
@@ -414,6 +410,18 @@ export default function App() {
     }
 
     return product.originalPrice;
+  };
+
+  const getProductReviewSummary = (productName: string) => {
+    const matchingReviews = customerFeedback.filter(
+      feedback => feedback.product.trim().toLocaleLowerCase() === productName.trim().toLocaleLowerCase()
+    );
+    const ratingTotal = matchingReviews.reduce((total, feedback) => total + feedback.rating, 0);
+
+    return {
+      count: matchingReviews.length,
+      average: matchingReviews.length > 0 ? ratingTotal / matchingReviews.length : 0
+    };
   };
 
   // Cart Operations
@@ -511,15 +519,16 @@ export default function App() {
         rating: data.rating,
         product: data.product,
         purchaseVerified: data.purchaseVerified,
-        isVerifiedBuyer: data.isVerifiedBuyer
+        isVerifiedBuyer: data.isVerifiedBuyer,
+        status: data.status ?? 'pending'
       };
 
-      setCustomerFeedback(currentFeedback => [newFeedback, ...currentFeedback]);
+      if (newFeedback.status === 'approved') {
+        setCustomerFeedback(currentFeedback => [newFeedback, ...currentFeedback]);
+      }
       setFeedbackForm({ name: '', city: '', text: '', product: '', phone: '' });
       setFeedbackRating(0);
-      showToast(newFeedback.isVerifiedBuyer
-        ? 'Thank you! Your review is verified as a completed purchase.'
-        : 'Thank you for sharing your feedback!');
+      showToast('Thank you! Your feedback is waiting for admin approval.');
     } catch (error) {
       console.error('Feedback submission error:', error);
       showToast(error instanceof Error ? error.message : 'Failed to submit feedback.', 'error');
@@ -682,6 +691,122 @@ export default function App() {
     }
   };
 
+  const loadAdminFeedback = async () => {
+    setIsLoadingAdminFeedback(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/admin/feedback`, {
+        headers: await getAdminAuthHeaders()
+      });
+      const responseText = await response.text();
+      let data: Array<Omit<CustomerFeedback, 'id'> & { _id: string }> | { message?: string; error?: string } = [];
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(`Could not load feedback (HTTP ${response.status}). Please restart the backend and try again.`);
+        }
+      }
+
+      if (!response.ok) {
+        const errorData = Array.isArray(data) ? null : data;
+        throw new Error(errorData?.message || errorData?.error || `Could not load feedback (HTTP ${response.status}).`);
+      }
+      if (!Array.isArray(data)) {
+        throw new Error('The server returned an invalid feedback list.');
+      }
+
+      setAdminFeedback(data.map(item => ({
+        ...item,
+        id: item._id,
+        status: item.status ?? 'pending'
+      })));
+    } catch (error) {
+      console.error('Admin feedback loading error:', error);
+      showToast(error instanceof Error ? error.message : 'Could not load customer feedback.', 'error');
+    } finally {
+      setIsLoadingAdminFeedback(false);
+    }
+  };
+
+  const updateFeedbackStatus = async (feedbackId: string, status: Exclude<FeedbackStatus, 'pending'>) => {
+    if (feedbackUpdatingIds.includes(feedbackId)) return;
+    setFeedbackUpdatingIds(currentIds => [...currentIds, feedbackId]);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/feedback/${feedbackId}/status`, {
+        method: 'PATCH',
+        headers: await getAdminAuthHeaders(),
+        body: JSON.stringify({ status })
+      });
+      const responseText = await response.text();
+      let data: { status?: FeedbackStatus; message?: string; error?: string } = {};
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(`Feedback update failed (HTTP ${response.status}). Please try again.`);
+        }
+      }
+      if (!response.ok) {
+        throw new Error(data.message || data.error || `Feedback update failed (HTTP ${response.status}).`);
+      }
+      if (data.status !== status) {
+        throw new Error('The server did not confirm the feedback status change.');
+      }
+
+      setAdminFeedback(currentFeedback => currentFeedback.map(feedback =>
+        feedback.id === feedbackId ? { ...feedback, status: data.status } : feedback
+      ));
+      setCustomerFeedback(currentFeedback => {
+        const feedback = adminFeedback.find(item => item.id === feedbackId);
+        if (!feedback || !feedback.purchaseVerified || status !== 'approved') {
+          return currentFeedback.filter(item => item.id !== feedbackId);
+        }
+
+        const approvedFeedback = { ...feedback, status };
+        return [approvedFeedback, ...currentFeedback.filter(item => item.id !== feedbackId)];
+      });
+      showToast(status === 'approved' ? 'Feedback approved and published.' : 'Feedback rejected and hidden.', 'success');
+    } catch (error) {
+      console.error('Feedback moderation error:', error);
+      showToast(error instanceof Error ? error.message : 'Could not update feedback.', 'error');
+    } finally {
+      setFeedbackUpdatingIds(currentIds => currentIds.filter(id => id !== feedbackId));
+    }
+  };
+
+  const deleteFeedback = async (feedbackId: string) => {
+    if (!window.confirm('Are you sure you want to permanently delete this feedback?')) return;
+    if (feedbackUpdatingIds.includes(feedbackId)) return;
+    setFeedbackUpdatingIds(currentIds => [...currentIds, feedbackId]);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/feedback/${feedbackId}`, {
+        method: 'DELETE',
+        headers: await getAdminAuthHeaders()
+      });
+      const responseText = await response.text();
+      let data: { message?: string; error?: string } = {};
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(`Feedback delete failed (HTTP ${response.status}). Please try again.`);
+        }
+      }
+      if (!response.ok) {
+        throw new Error(data.message || data.error || `Feedback delete failed (HTTP ${response.status}).`);
+      }
+
+      setAdminFeedback(currentFeedback => currentFeedback.filter(feedback => feedback.id !== feedbackId));
+      setCustomerFeedback(currentFeedback => currentFeedback.filter(feedback => feedback.id !== feedbackId));
+      showToast('Feedback permanently deleted.', 'success');
+    } catch (error) {
+      console.error('Feedback deletion error:', error);
+      showToast(error instanceof Error ? error.message : 'Could not delete feedback.', 'error');
+    } finally {
+      setFeedbackUpdatingIds(currentIds => currentIds.filter(id => id !== feedbackId));
+    }
+  };
+
   const updateFeedbackVerification = async (feedbackId: string, isVerifiedBuyer: boolean) => {
     try {
       const response = await fetch(
@@ -710,13 +835,16 @@ export default function App() {
       }
       const verifiedStatus = data.isVerifiedBuyer;
 
-      setCustomerFeedback(currentFeedback =>
-        currentFeedback.map(feedback =>
-          feedback.id === feedbackId
-            ? { ...feedback, isVerifiedBuyer: verifiedStatus }
-            : feedback
-        )
-      );
+      setAdminFeedback(currentFeedback => currentFeedback.map(feedback =>
+        feedback.id === feedbackId
+          ? { ...feedback, isVerifiedBuyer: verifiedStatus }
+          : feedback
+      ));
+      setCustomerFeedback(currentFeedback => currentFeedback.map(feedback =>
+        feedback.id === feedbackId
+          ? { ...feedback, isVerifiedBuyer: verifiedStatus }
+          : feedback
+      ));
       showToast(isVerifiedBuyer ? 'Review marked as Verified Buyer.' : 'Verified Buyer badge removed.', 'info');
     } catch (error) {
       console.error('Feedback verification error:', error);
@@ -782,8 +910,6 @@ export default function App() {
       setProductForm({
         name: product.name,
         category: product.category,
-        rating: String(product.rating),
-        reviews: String(product.reviews),
         image: product.image,
         description: product.description,
         badge: product.badge,
@@ -802,8 +928,6 @@ export default function App() {
       setProductForm({
         name: '',
         category: 'Honey',
-        rating: '5',
-        reviews: '0',
         image: '',
         description: '',
         badge: '',
@@ -854,8 +978,6 @@ export default function App() {
       variantPrices: parsedVariantPrices,
       originalPrice: parsedVariantOriginalPrices[parsedVariants[0]],
       variantOriginalPrices: parsedVariantOriginalPrices,
-      rating: Number(productForm.rating) || 5,
-      reviews: Number(productForm.reviews) || 0,
       image: productForm.image.trim(),
       description: productForm.description.trim(),
       badge: productForm.badge.trim() || 'Pure Organic',
@@ -1171,11 +1293,14 @@ export default function App() {
           </div>
         ) : (
           <div className="storefront-product-grid grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6 lg:gap-8">
-            {filteredProducts.map((product) => (
-              <div
-                key={product.id}
-                className="storefront-product-card group bg-zinc-900/70 rounded-2xl border border-amber-900/20 hover:border-amber-500/50 transition-all duration-300 overflow-hidden flex flex-col justify-between hover:shadow-2xl hover:shadow-amber-950/30"
-              >
+            {filteredProducts.map((product) => {
+              const reviewSummary = getProductReviewSummary(product.name);
+
+              return (
+                <div
+                  key={product.id}
+                  className="storefront-product-card group bg-zinc-900/70 rounded-2xl border border-amber-900/20 hover:border-amber-500/50 transition-all duration-300 overflow-hidden flex flex-col justify-between hover:shadow-2xl hover:shadow-amber-950/30"
+                >
                 <div>
                   <div 
                     className="storefront-product-image relative aspect-square overflow-hidden bg-zinc-950 cursor-pointer"
@@ -1204,13 +1329,32 @@ export default function App() {
 
                   <div className="storefront-product-info p-5">
                     <div className="flex items-center gap-1.5 text-amber-400 text-xs mb-2">
-                      <div className="flex">
-                        {[...Array(5)].map((_, i) => (
-                          <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        ))}
+                      <div className="flex" aria-label={`${reviewSummary.average.toFixed(1)} out of 5 from ${reviewSummary.count} reviews`}>
+                        {[...Array(5)].map((_, i) => {
+                          const fillRatio = Math.max(0, Math.min(1, reviewSummary.average - i));
+
+                          return (
+                            <span key={i} className="relative inline-flex">
+                              <Star className="w-3.5 h-3.5 text-zinc-600" />
+                              {fillRatio > 0 && (
+                                <Star
+                                  aria-hidden="true"
+                                  className="absolute left-0 top-0 w-3.5 h-3.5 fill-amber-400 text-amber-400"
+                                  style={{ clipPath: `inset(0 ${(1 - fillRatio) * 100}% 0 0)` }}
+                                />
+                              )}
+                            </span>
+                          );
+                        })}
                       </div>
-                      <span className="font-bold text-amber-200 ml-1">{product.rating}</span>
-                      <span className="text-zinc-500">({product.reviews} reviews)</span>
+                      <span className="font-bold text-amber-200 ml-1">
+                        {reviewSummary.count > 0 ? reviewSummary.average.toFixed(1) : '—'}
+                      </span>
+                      <span className="text-zinc-500">
+                        {reviewSummary.count > 0
+                          ? `(${reviewSummary.count} ${reviewSummary.count === 1 ? 'review' : 'reviews'})`
+                          : '(No reviews)'}
+                      </span>
                     </div>
 
                     <h3 
@@ -1252,8 +1396,9 @@ export default function App() {
                     Add to Cart <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -1736,10 +1881,13 @@ export default function App() {
                     Products Catalog ({products.length})
                   </button>
                   <button
-                    onClick={() => setAdminTab('feedback')}
+                    onClick={() => {
+                      setAdminTab('feedback');
+                      void loadAdminFeedback();
+                    }}
                     className={`px-4 py-2 text-xs font-semibold border-b-2 ${adminTab === 'feedback' ? 'text-amber-300 border-amber-400' : 'text-zinc-400 border-transparent'}`}
                   >
-                    Reviews / Feedback ({customerFeedback.length})
+                    Reviews / Feedback ({adminFeedback.length})
                   </button>
                 </div>
 
@@ -1840,11 +1988,13 @@ export default function App() {
                 ) : (
                   <div className="flex-1 overflow-y-auto space-y-3 pr-1">
                     <p className="text-xs text-zinc-400 mb-3">
-                      Review customer feedback and mark confirmed purchases as Verified Buyer.
+                      Approve feedback to publish it. Rejected feedback stays saved but is hidden from customers.
                     </p>
-                    {customerFeedback.length === 0 ? (
+                    {isLoadingAdminFeedback ? (
+                      <p className="text-center text-sm text-zinc-400 py-8">Loading customer feedback...</p>
+                    ) : adminFeedback.length === 0 ? (
                       <p className="text-center text-sm text-zinc-500 py-8">No customer feedback submitted yet.</p>
-                    ) : customerFeedback.map(feedback => (
+                    ) : adminFeedback.map(feedback => (
                       <div key={feedback.id} className="bg-zinc-950 border border-zinc-800 p-4 rounded-xl space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                           <div>
@@ -1861,19 +2011,63 @@ export default function App() {
                               ))}
                             </div>
                           </div>
-                          <span className={`w-fit text-[10px] px-2 py-1 rounded font-semibold ${feedback.isVerifiedBuyer ? 'text-emerald-400 bg-emerald-950/80 border border-emerald-800' : 'text-amber-300 bg-amber-950/50 border border-amber-800'}`}>
-                            {feedback.isVerifiedBuyer ? 'Verified Buyer' : 'Customer Review'}
-                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            <span className={`w-fit text-[10px] px-2 py-1 rounded font-semibold ${
+                              feedback.status === 'approved'
+                                ? 'text-emerald-400 bg-emerald-950/80 border border-emerald-800'
+                                : feedback.status === 'rejected'
+                                  ? 'text-red-300 bg-red-950/60 border border-red-800'
+                                  : 'text-amber-300 bg-amber-950/50 border border-amber-800'
+                            }`}>
+                              {feedback.status ?? 'pending'}
+                            </span>
+                            <span className={`w-fit text-[10px] px-2 py-1 rounded font-semibold ${feedback.isVerifiedBuyer ? 'text-emerald-400 bg-emerald-950/80 border border-emerald-800' : 'text-amber-300 bg-amber-950/50 border border-amber-800'}`}>
+                              {feedback.isVerifiedBuyer ? 'Verified Buyer' : 'Customer Review'}
+                            </span>
+                          </div>
                         </div>
                         {feedback.product && <p className="text-[11px] text-zinc-500">{feedback.product}</p>}
                         <p className="text-xs text-zinc-300 leading-relaxed">{feedback.text}</p>
-                        <button
-                          type="button"
-                          onClick={() => updateFeedbackVerification(feedback.id, !feedback.isVerifiedBuyer)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold ${feedback.isVerifiedBuyer ? 'border border-amber-700 text-amber-300 hover:bg-amber-950/50' : 'bg-emerald-700 hover:bg-emerald-600 text-white'}`}
-                        >
-                          {feedback.isVerifiedBuyer ? 'Remove Verified Buyer Badge' : 'Mark as Verified Buyer'}
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          {feedback.status !== 'approved' && (
+                            <button
+                              type="button"
+                              disabled={feedbackUpdatingIds.includes(feedback.id)}
+                              onClick={() => updateFeedbackStatus(feedback.id, 'approved')}
+                              className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white"
+                            >
+                              Approve & Publish
+                            </button>
+                          )}
+                          {feedback.status !== 'rejected' && (
+                            <button
+                              type="button"
+                              disabled={feedbackUpdatingIds.includes(feedback.id)}
+                              onClick={() => updateFeedbackStatus(feedback.id, 'rejected')}
+                              className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-700 text-amber-300 hover:bg-amber-950/50 disabled:opacity-50"
+                            >
+                              Reject & Hide
+                            </button>
+                          )}
+                          {feedback.purchaseVerified && (
+                            <button
+                              type="button"
+                              disabled={feedbackUpdatingIds.includes(feedback.id)}
+                              onClick={() => updateFeedbackVerification(feedback.id, !feedback.isVerifiedBuyer)}
+                              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold disabled:opacity-50 ${feedback.isVerifiedBuyer ? 'border border-amber-700 text-amber-300 hover:bg-amber-950/50' : 'bg-emerald-700 hover:bg-emerald-600 text-white'}`}
+                            >
+                              {feedback.isVerifiedBuyer ? 'Remove Verified Buyer Badge' : 'Mark as Verified Buyer'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={feedbackUpdatingIds.includes(feedback.id)}
+                            onClick={() => deleteFeedback(feedback.id)}
+                            className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-red-800 text-red-300 hover:bg-red-950/50 disabled:opacity-50"
+                          >
+                            {feedbackUpdatingIds.includes(feedback.id) ? 'Please wait...' : 'Delete Permanently'}
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

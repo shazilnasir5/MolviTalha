@@ -298,10 +298,22 @@ app.delete('/api/products/:id', verifyFirebaseToken, requireAdmin, async (req, r
 
 app.get('/api/feedback', async (req, res) => {
   try {
-    const feedback = await Feedback.find({ purchaseVerified: true })
-      .select('name city text rating product purchaseVerified isVerifiedBuyer createdAt')
+    const feedback = await Feedback.find({ purchaseVerified: true, status: 'approved' })
+      .select('name city text rating product purchaseVerified isVerifiedBuyer status createdAt')
       .sort({ createdAt: -1 })
       .limit(100);
+
+    res.json(feedback);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/admin/feedback', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const feedback = await Feedback.find()
+      .select('name city text rating product purchaseVerified isVerifiedBuyer status createdAt')
+      .sort({ createdAt: -1 });
 
     res.json(feedback);
   } catch (error) {
@@ -364,11 +376,48 @@ app.post('/api/feedback', async (req, res) => {
       rating: Number(rating),
       product: typeof product === 'string' ? product.trim() : '',
       purchaseVerified: true,
-      isVerifiedBuyer: false
+      isVerifiedBuyer: false,
+      status: 'pending'
     });
 
     await newFeedback.save();
     res.status(201).json(newFeedback);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.patch('/api/feedback/:id/status', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['approved', 'rejected'].includes(status)) {
+      return res.status(400).json({ message: 'Status must be approved or rejected.' });
+    }
+
+    const feedback = await Feedback.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status } },
+      { new: true, runValidators: true }
+    );
+
+    if (!feedback) {
+      return res.status(404).json({ message: 'Feedback not found.' });
+    }
+
+    res.json(feedback);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.delete('/api/feedback/:id', verifyFirebaseToken, requireAdmin, async (req, res) => {
+  try {
+    const feedback = await Feedback.findByIdAndDelete(req.params.id);
+    if (!feedback) {
+      return res.status(404).json({ message: 'Feedback not found.' });
+    }
+
+    res.json({ message: 'Feedback permanently deleted.' });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
