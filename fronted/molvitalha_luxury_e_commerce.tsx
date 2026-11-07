@@ -300,6 +300,7 @@ export default function App() {
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [stockUpdatingIds, setStockUpdatingIds] = useState<string[]>([]);
 
   const [productForm, setProductForm] = useState<ProductForm>({
     name: '',
@@ -597,7 +598,7 @@ export default function App() {
           instructions: ''
         });
 
-        alert(`Shukriya! Order successfully placed in database.\n\nOrder Ref: ${newOrder.id}\nWe will call you on ${newOrder.phone} to confirm dispatch.`);
+        alert(`Shukriya! Order placed successfully .\n\nOrder Ref: ${newOrder.id}\nWe will call you on ${newOrder.phone} to confirm dispatch.`);
         showToast('Order placed successfully!');
       } else {
         showToast(data.error || 'Failed to submit order to database', 'error');
@@ -729,18 +730,35 @@ export default function App() {
 
     const newStockStatus = !product.inStock;
 
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/products/${productId}`,
-        {
-          method: 'PATCH',
-          headers: await getAdminAuthHeaders(),
-          body: JSON.stringify({ inStock: newStockStatus })
-        }
-      );
+    if (stockUpdatingIds.includes(productId)) return;
+    setStockUpdatingIds(currentIds => [...currentIds, productId]);
 
-      if (!response.ok) {
-        throw new Error('Stock update failed');
+    try {
+      if (/^[a-f\d]{24}$/i.test(productId)) {
+        const response = await fetch(
+          `${API_BASE_URL}/api/products/${productId}`,
+          {
+            method: 'PATCH',
+            headers: await getAdminAuthHeaders(),
+            body: JSON.stringify({ inStock: newStockStatus })
+          }
+        );
+        const responseText = await response.text();
+        let updatedProduct: { inStock?: boolean; message?: string; error?: string } = {};
+        if (responseText) {
+          try {
+            updatedProduct = JSON.parse(responseText);
+          } catch {
+            throw new Error(`Stock update failed (HTTP ${response.status}). Please try again.`);
+          }
+        }
+
+        if (!response.ok) {
+          throw new Error(updatedProduct.message || updatedProduct.error || `Stock update failed (HTTP ${response.status}).`);
+        }
+        if (updatedProduct.inStock !== newStockStatus) {
+          throw new Error('The server did not confirm the stock status change. Refresh and try again.');
+        }
       }
 
       setProducts(currentProducts =>
@@ -749,10 +767,12 @@ export default function App() {
         )
       );
 
-      showToast('Updated stock availability');
+      showToast(newStockStatus ? 'Product is now in stock.' : 'Product stock disabled.', 'success');
     } catch (err) {
       console.error('Stock update error:', err);
-      showToast('Stock update failed. Please login again.', 'error');
+      showToast(err instanceof Error ? err.message : 'Stock update failed. Please try again.', 'error');
+    } finally {
+      setStockUpdatingIds(currentIds => currentIds.filter(id => id !== productId));
     }
   };
 
@@ -870,7 +890,7 @@ export default function App() {
 
         const data = await res.json();
         const createdProduct: Product = {
-          id: data.product?._id || `prod-${Date.now()}`,
+          id: data._id || data.product?._id || `prod-${Date.now()}`,
           ...newProductData,
           inStock: true
         };
@@ -989,7 +1009,7 @@ export default function App() {
       </div>
 
       {/* Main Navigation Header */}
-      <header className="sticky top-0 z-40 bg-[#0d0f12]/90 backdrop-blur-md border-b border-amber-900/30">
+      <header className="storefront-header sticky top-0 z-40 bg-[#0d0f12]/90 backdrop-blur-md border-b border-amber-900/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           
           <div className="flex items-center gap-3">
@@ -1150,20 +1170,22 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="storefront-product-grid grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6 lg:gap-8">
             {filteredProducts.map((product) => (
               <div
                 key={product.id}
-                className="group bg-zinc-900/70 rounded-2xl border border-amber-900/20 hover:border-amber-500/50 transition-all duration-300 overflow-hidden flex flex-col justify-between hover:shadow-2xl hover:shadow-amber-950/30"
+                className="storefront-product-card group bg-zinc-900/70 rounded-2xl border border-amber-900/20 hover:border-amber-500/50 transition-all duration-300 overflow-hidden flex flex-col justify-between hover:shadow-2xl hover:shadow-amber-950/30"
               >
                 <div>
                   <div 
-                    className="relative aspect-square overflow-hidden bg-zinc-950 cursor-pointer" 
+                    className="storefront-product-image relative aspect-square overflow-hidden bg-zinc-950 cursor-pointer"
                     onClick={() => setSelectedProduct(product)}
                   >
                     <img 
                       src={product.image} 
                       alt={product.name} 
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                     />
                     <div className="absolute top-3 left-3">
@@ -1180,7 +1202,7 @@ export default function App() {
                     )}
                   </div>
 
-                  <div className="p-5">
+                  <div className="storefront-product-info p-5">
                     <div className="flex items-center gap-1.5 text-amber-400 text-xs mb-2">
                       <div className="flex">
                         {[...Array(5)].map((_, i) => (
@@ -1212,7 +1234,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="p-5 pt-0 border-t border-zinc-800/60 mt-4 flex items-center justify-between">
+                <div className="storefront-product-bottom p-5 pt-0 border-t border-zinc-800/60 mt-4 flex items-center justify-between">
                   <div>
                     <span className="text-xs text-zinc-500 line-through block">
                       Rs. {getVariantOriginalPrice(product, product.variants[0])?.toLocaleString()}
@@ -1225,9 +1247,9 @@ export default function App() {
                   <button
                     disabled={!product.inStock}
                     onClick={() => setSelectedProduct(product)}
-                    className="bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-600 text-black font-bold text-xs px-4 py-2.5 rounded-xl transition-colors flex items-center gap-1.5 shadow"
+                    className="storefront-add-button bg-amber-500 hover:bg-amber-400 disabled:bg-zinc-800 disabled:text-zinc-600 text-black font-bold text-xs px-4 py-2.5 rounded-xl transition-colors flex items-center gap-1.5 shadow"
                   >
-                    Select Option <ChevronRight className="w-3.5 h-3.5" />
+                    Add to Cart <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -1389,7 +1411,7 @@ export default function App() {
       {/* Detailed Product Selection Modal */}
       {selectedProduct && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-amber-500/40 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl relative">
+          <div className="storefront-product-modal bg-zinc-900 border border-amber-500/40 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl relative">
             <button 
               onClick={() => setSelectedProduct(null)} 
               className="absolute top-4 right-4 text-amber-400 p-2 bg-black/40 rounded-full hover:bg-black/80 transition-all z-10"
@@ -1398,7 +1420,7 @@ export default function App() {
             </button>
 
             <div className="grid grid-cols-1 sm:grid-cols-2">
-              <div className="bg-zinc-950 aspect-square relative">
+              <div className="storefront-product-modal-image bg-zinc-950 aspect-square relative">
                 <img src={selectedProduct.image} alt={selectedProduct.name} className="w-full h-full object-cover" />
                 <span className="absolute top-3 left-3 bg-amber-500 text-black text-[10px] font-bold uppercase px-2.5 py-1 rounded">
                   {selectedProduct.badge}
@@ -1790,10 +1812,14 @@ export default function App() {
 
                         <div className="flex flex-wrap items-center gap-2">
                           <button
+                            type="button"
                             onClick={() => toggleStockStatus(product.id)}
+                            disabled={stockUpdatingIds.includes(product.id)}
                             className="border border-zinc-700 text-zinc-300 hover:text-white px-2.5 py-1.5 rounded-lg text-[11px]"
                           >
-                            {product.inStock ? 'Disable Stock' : 'Enable Stock'}
+                            {stockUpdatingIds.includes(product.id)
+                              ? 'Updating...'
+                              : product.inStock ? 'Disable Stock' : 'Enable Stock'}
                           </button>
                           <button
                             onClick={() => openProductForm(product)}

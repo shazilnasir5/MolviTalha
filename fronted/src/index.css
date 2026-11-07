@@ -1,3 +1,143 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+}
+
+@media (max-width: 639px) {
+  .storefront-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .storefront-product-card {
+    min-width: 0;
+    border-radius: 12px;
+  }
+
+  .storefront-product-image {
+    aspect-ratio: 1 / 0.88;
+  }
+
+  .storefront-product-info {
+    padding: 10px 10px 8px;
+  }
+
+  .storefront-product-info h3 {
+    display: -webkit-box;
+    min-height: 2.45em;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .storefront-product-info > p {
+    display: none;
+  }
+
+  .storefront-product-info > div.mt-3 {
+    gap: 4px;
+    margin-top: 7px;
+  }
+
+  .storefront-product-info > div.mt-3 span {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .storefront-product-bottom {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: auto;
+    padding: 8px 10px 10px;
+  }
+
+  .storefront-product-bottom > div > span:last-child {
+    font-size: 15px;
+  }
+
+  .storefront-add-button {
+    min-height: 34px;
+    justify-content: center;
+    padding: 7px;
+    font-size: 10px;
+  }
+
+  .storefront-header nav {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .storefront-header nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .storefront-header nav > div {
+    min-width: max-content;
+    justify-content: flex-start;
+  }
+
+  .storefront-product-modal {
+    max-height: calc(100dvh - 20px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .storefront-product-modal-image {
+    height: min(60vw, 270px);
+    min-height: 160px;
+    aspect-ratio: auto;
+  }
+
+  .storefront-product-modal > div:last-child {
+    padding: 16px;
+  }
+
+  .storefront-product-modal > div:last-child > div:first-child > div.mt-5 > div {
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .storefront-product-modal > div:last-child > button:last-child {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
+@media (max-width: 374px) {
+  .storefront-product-grid {
+    gap: 7px;
+  }
+
+  .storefront-product-info {
+    padding: 8px 7px 7px;
+  }
+
+  .storefront-product-info h3 {
+    font-size: 12px;
+  }
+
+  .storefront-product-bottom {
+    padding: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
