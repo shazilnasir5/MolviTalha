@@ -197,6 +197,34 @@ const INITIAL_PRODUCTS: Product[] = [
   }
 ];
 
+const CATEGORY_HERO_CONTENT: Record<string, { eyebrow: string; title: string; description: string }> = {
+  All: {
+    eyebrow: 'Handpicked Organic Wellness & Fragrances',
+    title: 'Authentic Sidr Honey, Himalayan Shilajit & Concentrated Fragrances',
+    description: 'Handcrafted pure remedies presented by MolviTalha. Certified raw mountain resins, Grade A1 Kashmiri Zafran threads, and long-lasting non-alcoholic pure Attar oils.'
+  },
+  Honey: {
+    eyebrow: 'Pure, Naturally Harvested Honey',
+    title: 'Discover Our Wildflower Honey',
+    description: 'Enjoy the delicate floral aroma of our pure wildflower honey, carefully harvested and kept free from pasteurization or thermal processing.'
+  },
+  Silajeet: {
+    eyebrow: 'Authentic Himalayan Wellness',
+    title: 'Explore Pure Himalayan Shilajit',
+    description: 'Discover our triple-purified Himalayan Shilajit resin, prepared using traditional sun-dried methodology.'
+  },
+  'Saffron (Zafran)': {
+    eyebrow: 'Grade A1 Saffron',
+    title: 'Bring Home Premium Zafran',
+    description: 'Explore premium all-red saffron threads with an intense floral aroma and vibrant golden color.'
+  },
+  'Attar & Perfumes': {
+    eyebrow: 'Alcohol-Free Fragrance Collection',
+    title: 'Find Your Signature Attar',
+    description: 'Discover concentrated, long-lasting perfume oils handcrafted with naturally extracted botanicals and aged agarwood.'
+  }
+};
+
 // Initial Demo Orders
 const INITIAL_ORDERS: Order[] = [
   {
@@ -628,6 +656,18 @@ export default function App() {
       return matchesCat && matchesSearch;
     });
   }, [products, activeCategory, searchQuery]);
+
+  const handleCategorySelection = (category: string) => {
+    setActiveCategory(category);
+    setSearchQuery('');
+    if (category === 'All') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      document.getElementById('product-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const heroContent = CATEGORY_HERO_CONTENT[activeCategory] ?? CATEGORY_HERO_CONTENT.All;
 
   // Firebase Admin Login Handler
   const handleAdminLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -1144,7 +1184,7 @@ export default function App() {
 
             <div 
               className="cursor-pointer select-none" 
-              onClick={() => { setActiveCategory('All'); setSearchQuery(''); }}
+              onClick={() => handleCategorySelection('All')}
             >
               <span className="text-2xl sm:text-3xl font-serif font-bold tracking-wider bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-600 bg-clip-text text-transparent">
                 MolviTalha
@@ -1222,7 +1262,7 @@ export default function App() {
             {['All', 'Honey', 'Silajeet', 'Saffron (Zafran)', 'Attar & Perfumes'].map((cat) => (
               <button
                 key={cat}
-                onClick={() => setActiveCategory(cat)}
+                onClick={() => handleCategorySelection(cat)}
                 className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
                   activeCategory === cat
                     ? 'bg-amber-500 text-black font-bold shadow-md shadow-amber-500/20 scale-105'
@@ -1237,37 +1277,39 @@ export default function App() {
       </header>
 
       {/* Hero Banner Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#14181f] via-[#0d0f12] to-[#0d0f12] border-b border-amber-900/20 py-16 sm:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs tracking-wider uppercase mb-6 shadow-inner">
-            <Sparkles className="w-3.5 h-3.5" /> Handpicked Organic Wellness & Fragrances
-          </div>
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-amber-300 to-amber-500 max-w-4xl mx-auto leading-tight">
-            Authentic Sidr Honey, Himalayan Shilajit & Concentrated Fragrances
-          </h1>
-          <p className="mt-5 text-zinc-400 max-w-2xl mx-auto text-xs sm:text-base leading-relaxed">
-            Handcrafted pure remedies presented by <strong className="text-amber-300 font-semibold">MolviTalha</strong>. Certified raw mountain resins, Grade A1 Kashmiri Zafran threads, and long-lasting non-alcoholic pure Attar oils.
-          </p>
+      {activeCategory === 'All' && (
+        <section className="relative overflow-hidden bg-gradient-to-b from-[#14181f] via-[#0d0f12] to-[#0d0f12] border-b border-amber-900/20 py-16 sm:py-24">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs tracking-wider uppercase mb-6 shadow-inner">
+              <Sparkles className="w-3.5 h-3.5" /> {heroContent.eyebrow}
+            </div>
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-amber-300 to-amber-500 max-w-4xl mx-auto leading-tight">
+              {heroContent.title}
+            </h1>
+            <p className="mt-5 text-zinc-400 max-w-2xl mx-auto text-xs sm:text-base leading-relaxed">
+              Handcrafted pure remedies presented by <strong className="text-amber-300 font-semibold">MolviTalha</strong>. Certified raw mountain resins, Grade A1 Kashmiri Zafran threads, and long-lasting non-alcoholic pure Attar oils.
+            </p>
 
-          <div className="mt-8 flex flex-wrap justify-center gap-4 text-xs font-semibold">
-            <button 
-              onClick={() => setActiveCategory('Honey')}
-              className="bg-zinc-900 border border-amber-500/30 hover:border-amber-400 text-amber-200 px-5 py-2.5 rounded-full transition-all flex items-center gap-2"
-            >
-              Explore Sidr Honey <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
-            </button>
-            <button 
-              onClick={() => setActiveCategory('Silajeet')}
-              className="bg-amber-500 text-black px-5 py-2.5 rounded-full hover:bg-amber-400 transition-all font-bold"
-            >
-              Buy Pure Shilajit
-            </button>
+            <div className="mt-8 flex flex-wrap justify-center gap-4 text-xs font-semibold">
+              <button
+                onClick={() => handleCategorySelection('Honey')}
+                className="bg-zinc-900 border border-amber-500/30 hover:border-amber-400 text-amber-200 px-5 py-2.5 rounded-full transition-all flex items-center gap-2"
+              >
+                Explore Sidr Honey <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+              </button>
+              <button
+                onClick={() => handleCategorySelection('Silajeet')}
+                className="bg-amber-500 text-black px-5 py-2.5 rounded-full hover:bg-amber-400 transition-all font-bold"
+              >
+                Buy Pure Shilajit
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Product Catalog Grid */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-1">
+      <main id="product-catalog" className="scroll-mt-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-1">
         <div className="flex justify-between items-end mb-8 border-b border-zinc-800/80 pb-4">
           <div>
             <h2 className="text-2xl sm:text-3xl font-serif font-bold text-amber-100">
@@ -1285,7 +1327,7 @@ export default function App() {
             <h3 className="text-lg font-bold text-amber-200">No products found</h3>
             <p className="text-xs text-zinc-400 mt-1">Try resetting your search query or switching categories.</p>
             <button 
-              onClick={() => { setActiveCategory('All'); setSearchQuery(''); }}
+              onClick={() => handleCategorySelection('All')}
               className="mt-4 bg-amber-500 text-black font-bold px-4 py-2 rounded-xl text-xs"
             >
               Show All Products
@@ -2386,7 +2428,7 @@ export default function App() {
             <ul className="space-y-2">
               {['Honey', 'Silajeet', 'Saffron (Zafran)', 'Attar & Perfumes'].map((cat) => (
                 <li key={cat}>
-                  <button onClick={() => setActiveCategory(cat)} className="hover:text-amber-400 transition-colors">
+                  <button onClick={() => handleCategorySelection(cat)} className="hover:text-amber-400 transition-colors">
                     {cat}
                   </button>
                 </li>
@@ -2419,7 +2461,8 @@ export default function App() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 text-emerald-400 hover:text-emerald-300"
               >
-                <MessageCircle className="w-4 h-4" /> Chat on WhatsApp
+                <img src="/whatsapp-icon.png" alt="WhatsApp" className="w-4 h-4 object-contain" />
+                +92 348 2416028
               </a>
             </div>
           </div>
