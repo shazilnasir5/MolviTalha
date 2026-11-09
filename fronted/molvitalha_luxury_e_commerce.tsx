@@ -660,6 +660,7 @@ export default function App() {
   const handleCategorySelection = (category: string) => {
     setActiveCategory(category);
     setSearchQuery('');
+    setMobileMenuOpen(false);
     if (category === 'All') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -1150,6 +1151,16 @@ export default function App() {
           <span className="text-xs sm:text-sm font-semibold">{toast.message}</span>
         </div>
       )}
+      <a
+        href="https://wa.me/923482416028"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat with us on WhatsApp"
+        title="Chat on WhatsApp"
+        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] shadow-lg shadow-black/40 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      >
+        <img src="/whatsapp-icon.png" alt="" aria-hidden="true" className="h-8 w-8 object-contain" />
+      </a>
 
       {/* Top Notification Announcement Bar */}
       <div className="bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 text-amber-200 text-xs py-2 px-4 sm:px-8 border-b border-amber-500/20 flex justify-between items-center font-medium tracking-wide">
@@ -1160,7 +1171,7 @@ export default function App() {
         <div className="mx-auto md:mx-0 text-center">
           <span className="text-amber-400 font-bold">FREE EXPRESS SHIPPING</span> ON ALL ORDERS OVER RS. 10,000 ACROSS PAKISTAN
         </div>
-        <div className="hidden lg:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-4">
           <button 
             onClick={() => setIsAdminOpen(true)}
             className="flex items-center gap-1.5 hover:text-white transition-colors text-amber-300/80 text-[11px]"
@@ -1178,8 +1189,11 @@ export default function App() {
             <button 
               className="md:hidden text-amber-400 p-2 border border-amber-900/40 rounded-lg hover:bg-zinc-900"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
             >
-              <Menu className="w-5 h-5" />
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
             <div 
@@ -1217,14 +1231,6 @@ export default function App() {
 
           {/* Bag / Cart Actions */}
           <div className="flex items-center gap-3">
-            <button 
-              onClick={() => setIsAdminOpen(true)}
-              className="md:hidden text-amber-400 p-2.5 border border-amber-500/20 rounded-full bg-zinc-900/80"
-              title="Admin Portal"
-            >
-              <Lock className="w-4 h-4" />
-            </button>
-
             <button
               onClick={() => setIsCartOpen(true)}
               className="relative bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-amber-600 text-black font-bold px-4 py-2.5 rounded-full flex items-center gap-2.5 transition-all shadow-lg shadow-amber-900/20 text-xs sm:text-sm active:scale-95"
@@ -1240,19 +1246,75 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile Search Bar Expandable */}
+        {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden px-4 pb-4 border-t border-amber-900/20 pt-3 bg-zinc-950">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search products..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-zinc-900 border border-amber-900/40 rounded-lg py-2 pl-9 pr-8 text-xs text-amber-100 placeholder-zinc-500 focus:outline-none"
-              />
-              <Search className="w-4 h-4 text-amber-400 absolute left-2.5 top-2.5" />
-            </div>
+          <div
+            className="md:hidden fixed inset-0 z-[60] bg-black/70"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <aside
+              id="mobile-navigation-drawer"
+              aria-label="Store navigation"
+              className="flex h-full w-[min(84vw,340px)] flex-col border-r border-amber-900/30 bg-zinc-950 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-5">
+                <span className="font-serif text-xl font-bold text-amber-300">MolviTalha</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-900 hover:text-amber-300"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="border-b border-zinc-800 p-4">
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Search products..."
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    className="w-full rounded-lg border border-amber-900/40 bg-zinc-900 py-2.5 pl-9 pr-3 text-sm text-amber-100 placeholder-zinc-500 focus:border-amber-500 focus:outline-none"
+                  />
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-amber-400" />
+                </div>
+              </div>
+
+              <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                {['All', 'Honey', 'Silajeet', 'Saffron (Zafran)', 'Attar & Perfumes'].map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => handleCategorySelection(category)}
+                    className={`block w-full rounded-lg px-4 py-3 text-left text-sm transition-colors ${
+                      activeCategory === category
+                        ? 'bg-amber-500/10 font-semibold text-amber-300'
+                        : 'text-zinc-300 hover:bg-zinc-900 hover:text-amber-200'
+                    }`}
+                  >
+                    {category === 'All' ? 'Home' : category}
+                  </button>
+                ))}
+              </nav>
+
+              <div className="border-t border-zinc-800 bg-zinc-900/70 p-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setIsAdminOpen(true);
+                  }}
+                  aria-label="Log in to Admin Portal"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-semibold text-amber-100 transition-colors hover:bg-zinc-800"
+                >
+                  <Lock className="h-5 w-5 text-amber-400" />
+                  Log in
+                </button>
+              </div>
+            </aside>
           </div>
         )}
 
