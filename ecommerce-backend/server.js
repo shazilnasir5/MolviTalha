@@ -6,15 +6,18 @@ const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const app = express();
 const xlsx = require('xlsx');
 
-// Firebase Admin SDK
-const firebaseAdminApp = require('firebase-admin/app');
-const firebaseAdminAuth = require('firebase-admin/auth');
 
-const initializeApp = firebaseAdminApp.initializeApp;
-const cert = firebaseAdminApp.cert;
-const getAuth = firebaseAdminAuth.getAuth;
+// Firebase Admin SDK
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
+
+// MongoDB Models
+const Feedback = require('./models/Feedback');
+const Order = require('./models/Order');
+const Product = require('./models/Product');
 
 // Get Firebase private key parts
 const privateKeyParts = Object.keys(process.env)
@@ -73,9 +76,12 @@ if (
 }
 
 // Initialize Firebase
-initializeApp({
+const firebaseApp = initializeApp({
   credential: cert(serviceAccount)
 });
+
+console.log('Firebase getAuth Type:', typeof getAuth);
+console.log('Firebase Admin Initialized:', true);
 
 // Diagnostic logs
 console.log('Firebase Auth getAuth Type:', typeof getAuth);
@@ -135,7 +141,7 @@ const verifyFirebaseToken = async (req, res, next) => {
   const idToken = authHeader.slice(7);
 
   try {
-    const decodedToken = await getAuth().verifyIdToken(idToken);
+   const decodedToken = await getAuth(firebaseApp).verifyIdToken(idToken);
 
     req.user = decodedToken;
 
