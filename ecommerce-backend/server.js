@@ -9,8 +9,12 @@ const cors = require('cors');
 const xlsx = require('xlsx');
 
 // Firebase Admin SDK
-const { initializeApp, cert } = require('firebase-admin/app');
-const { getAuth } = require('firebase-admin/auth');
+const firebaseAdminApp = require('firebase-admin/app');
+const firebaseAdminAuth = require('firebase-admin/auth');
+
+const initializeApp = firebaseAdminApp.initializeApp;
+const cert = firebaseAdminApp.cert;
+const getAuth = firebaseAdminAuth.getAuth;
 
 // Get Firebase private key parts
 const privateKeyParts = Object.keys(process.env)
@@ -74,10 +78,6 @@ initializeApp({
 });
 
 // Diagnostic logs
-console.log(
-  'Firebase Admin SDK Version:',
-  require('firebase-admin/package.json').version
-);
 console.log('Firebase Auth getAuth Type:', typeof getAuth);
 console.log('Firebase Admin Initialized:', true);
 
