@@ -73,11 +73,13 @@ initializeApp({
   credential: cert(serviceAccount)
 });
 
-const Product = require('./models/Product');
-const Order = require('./models/Order');
-const Feedback = require('./models/Feedback');
-
-const app = express();
+// Diagnostic logs
+console.log(
+  'Firebase Admin SDK Version:',
+  require('firebase-admin/package.json').version
+);
+console.log('Firebase Auth getAuth Type:', typeof getAuth);
+console.log('Firebase Admin Initialized:', true);
 
 // Middlewares
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
