@@ -3,11 +3,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "app": {
-      "root": "frontend",
+      "root": "fronted",
       "framework": "vite"
     },
     "ecommerce-backend": {
-  "root": "ecommerce-backed",
+  "root": "ecommerce-backend",
   "entrypoint": "server.js",
   "framework": "express"
 }
