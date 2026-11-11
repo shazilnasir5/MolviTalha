@@ -123,6 +123,7 @@ app.get('/', (req, res) => {
       ? 'MongoDB Connected'
       : 'MongoDB Not Connected'
   });
+
 });
 
 // =====================================
@@ -185,10 +186,10 @@ const requireAdmin = (req, res, next) => {
 // MONGODB CONNECTION
 // =====================================
 
-const MONGO_URI = process.env.MONGODB_URI;
+const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
 
 if (!MONGO_URI) {
-  throw new Error('MONGODB_URI is missing from environment variables.');
+  throw new Error('MONGODB_URI is missing from environment variables (MONGO_URI is also supported).');
 }
 
 let mongoConnectionPromise;

@@ -30,9 +30,12 @@ import {
 } from 'lucide-react';
 
 
-const API_BASE_URL = import.meta.env.DEV
+const configuredApiBaseUrl = import.meta.env.VITE_API_URL?.trim()
+  .replace(/\/+$/, '')
+  .replace(/(?:\/api)+$/i, '');
+const API_BASE_URL = configuredApiBaseUrl || (import.meta.env.DEV
   ? 'http://localhost:5000'
-  : '';
+  : '');
 
 
 // Get Firebase ID token for secure Admin API requests
@@ -1116,7 +1119,14 @@ export default function App() {
       );
 
       if (!response.ok) {
-        throw new Error('Excel export failed');
+        let errorMessage = `Excel export failed (HTTP ${response.status}).`;
+        try {
+          const errorData = await response.json() as { message?: string; error?: string };
+          errorMessage = errorData.message || errorData.error || errorMessage;
+        } catch {
+          // Keep the HTTP status when the server does not return JSON.
+        }
+        throw new Error(errorMessage);
       }
 
       const blob = await response.blob();
@@ -1135,7 +1145,7 @@ export default function App() {
       showToast('Orders Excel downloaded successfully');
     } catch (error) {
       console.error('Excel export error:', error);
-      showToast('Unable to download Excel. Please login again.', 'error');
+      showToast(error instanceof Error ? error.message : 'Unable to download Excel.', 'error');
     }
   };
 
