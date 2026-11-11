@@ -510,17 +510,19 @@ app.patch('/api/orders/:id', verifyFirebaseToken, requireAdmin, async (req, res)
 // Admin only: Export orders to Excel
 app.get('/api/orders/export', verifyFirebaseToken, requireAdmin, async (req, res) => {
   try {
-    const orders = await Order.find();
+    const orders = await Order.find().sort({ createdAt: -1 });
 
     const excelData = orders.map(order => ({
       'Order ID': order._id.toString(),
-      'Customer Name': order.customerName,
-      'Phone': order.phone,
+      'Customer Name': order.customerName || 'N/A',
+      'Phone': order.phone || 'N/A',
       'City': order.city || 'N/A',
-      'Address': order.address,
-      'Total Amount': order.totalAmount,
-      'Status': order.status,
+      'Address': order.address || 'N/A',
+      'Total Amount': order.totalAmount || 0,
+      'Status': order.status || 'Pending',
       'Date': order.createdAt
+        ? new Date(order.createdAt).toLocaleDateString('en-GB')
+        : 'N/A'
     }));
 
     const worksheet = xlsx.utils.json_to_sheet(excelData);
@@ -545,6 +547,7 @@ app.get('/api/orders/export', verifyFirebaseToken, requireAdmin, async (req, res
 
     res.send(buffer);
   } catch (error) {
+    console.error('Excel Export Error:', error);
     res.status(500).json({ error: error.message });
   }
 });
