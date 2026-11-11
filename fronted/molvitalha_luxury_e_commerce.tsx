@@ -29,13 +29,11 @@ import {
   Edit3
 } from 'lucide-react';
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
-    : import.meta.env.DEV
-      ? 'http://localhost:5000'
-      : ''
-).replace(/\/+$/, '');
+
+const API_BASE_URL = import.meta.env.DEV
+  ? 'http://localhost:5000'
+  : '/api';
+
 
 // Get Firebase ID token for secure Admin API requests
 const getAdminAuthHeaders = async (): Promise<HeadersInit> => {
