@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { FormEvent } from 'react';
-import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut } from '@firebase/auth';
 import { auth } from './src/firebase.js';
 
 import { 
@@ -69,6 +69,61 @@ type Product = {
   variantPrices?: Record<string, number>;
   variantOriginalPrices?: Record<string, number>;
 };
+
+type ApiProduct = {
+  _id: string;
+  name: string;
+  category: string;
+  price: number;
+  originalPrice?: number;
+  image?: string;
+  imageUrl?: string;
+  description?: string;
+  badge?: string;
+  variants?: string[];
+  variantPrices?: Record<string, number>;
+  variantOriginalPrices?: Record<string, number>;
+  inStock?: boolean;
+};
+
+type ApiOrder = {
+  _id: string;
+  createdAt?: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  instructions?: string;
+  items: Array<{
+    productName: string;
+    variant?: string;
+    price: number;
+    quantity: number;
+  }>;
+  totalAmount: number;
+  status: string;
+};
+
+const mapApiProduct = (product: ApiProduct, cachedProduct?: Product): Product => ({
+  id: product._id,
+  name: product.name,
+  category: product.category === 'Saffron/Zafran'
+    ? 'Saffron (Zafran)'
+    : product.category,
+  price: product.price,
+  originalPrice: product.originalPrice ?? product.price,
+  image: product.image || product.imageUrl || cachedProduct?.image || '',
+  description: product.description ?? cachedProduct?.description ?? '',
+  badge: product.badge || cachedProduct?.badge || 'Pure Organic',
+  inStock: product.inStock ?? true,
+  variants: product.variants?.length
+    ? product.variants
+    : cachedProduct?.variants.length
+      ? cachedProduct.variants
+      : ['Standard'],
+  variantPrices: product.variantPrices ?? cachedProduct?.variantPrices,
+  variantOriginalPrices: product.variantOriginalPrices ?? cachedProduct?.variantOriginalPrices
+});
 
 type ProductForm = {
   name: string;
@@ -287,6 +342,7 @@ export default function App() {
     const saved = localStorage.getItem('molvitalha_orders');
     return saved ? JSON.parse(saved) as Order[] : INITIAL_ORDERS;
   });
+  const [isLoadingOrders, setIsLoadingOrders] = useState(false);
 
   const [customerFeedback, setCustomerFeedback] = useState<CustomerFeedback[]>([]);
   const [adminFeedback, setAdminFeedback] = useState<CustomerFeedback[]>([]);
@@ -371,6 +427,110 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('molvitalha_orders', JSON.stringify(orders));
   }, [orders]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetch(`${API_BASE_URL}/api/products`)
+      .then(async response => {
+        if (!response.ok) {
+          throw new Error(`Could not load products (HTTP ${response.status}).`);
+        }
+        return response.json() as Promise<ApiProduct[]>;
+      })
+      .then(apiProducts => {
+        if (!Array.isArray(apiProducts)) {
+          throw new Error('The server returned an invalid product list.');
+        }
+
+        if (isMounted) {
+          setProducts(currentProducts => {
+            const persistedProducts = apiProducts.map(product =>
+              mapApiProduct(
+                product,
+                currentProducts.find(cachedProduct => cachedProduct.id === product._id)
+              )
+            );
+            const persistedIds = new Set(persistedProducts.map(product => product.id));
+            const localProducts = currentProducts.filter(product =>
+              !/^[a-f\d]{24}$/i.test(product.id) && !persistedIds.has(product.id)
+            );
+
+            return [...persistedProducts, ...localProducts];
+          });
+        }
+      })
+      .catch(error => {
+        console.error('Product loading error:', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAdminLoggedIn) return;
+
+    let isMounted = true;
+    setIsLoadingOrders(true);
+
+    const loadOrders = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/orders`, {
+          headers: await getAdminAuthHeaders()
+        });
+        if (!response.ok) {
+          throw new Error(`Could not load orders (HTTP ${response.status}).`);
+        }
+
+        const apiOrders = await response.json() as ApiOrder[];
+        if (!Array.isArray(apiOrders)) {
+          throw new Error('The server returned an invalid order list.');
+        }
+
+        if (isMounted) {
+          setOrders(apiOrders.map(order => ({
+            id: order._id,
+            date: order.createdAt
+              ? new Date(order.createdAt).toLocaleString('en-PK', {
+                dateStyle: 'short',
+                timeStyle: 'short'
+              })
+              : '',
+            customerName: order.customerName,
+            phone: order.phone,
+            city: order.city,
+            address: order.address,
+            instructions: order.instructions ?? '',
+            items: order.items.map(item => ({
+              name: item.productName,
+              variant: item.variant ?? 'Standard',
+              price: item.price,
+              quantity: item.quantity
+            })),
+            totalAmount: order.totalAmount,
+            status: order.status
+          })));
+        }
+      } catch (error) {
+        console.error('Order loading error:', error);
+        if (isMounted) {
+          showToast(error instanceof Error ? error.message : 'Could not load orders.', 'error');
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoadingOrders(false);
+        }
+      }
+    };
+
+    void loadOrders();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAdminLoggedIn]);
 
   useEffect(() => {
     let isMounted = true;
@@ -625,7 +785,7 @@ export default function App() {
           status: 'Pending'
         };
 
-        setOrders([newOrder, ...orders]);
+        setOrders(currentOrders => [newOrder, ...currentOrders]);
         setCart([]);
         setIsCheckoutOpen(false);
         setCheckoutForm({
@@ -639,11 +799,11 @@ export default function App() {
         alert(`Shukriya! Order placed successfully .\n\nOrder Ref: ${newOrder.id}\nWe will call you on ${newOrder.phone} to confirm dispatch.`);
         showToast('Order placed successfully!');
       } else {
-        showToast(data.error || 'Failed to submit order to database', 'error');
+        showToast(data.message || data.error || 'Failed to submit order to database', 'error');
       }
     } catch (err) {
       console.error('Server connection error:', err);
-      showToast('Backend server is offline! Please start your Node server.', 'error');
+      showToast('Could not submit the order. Please try again.', 'error');
     }
   };
 
@@ -1027,58 +1187,43 @@ export default function App() {
     };
 
     try {
-      if (editingProductId) {
-        const res = await fetch(`${API_BASE_URL}/api/products/${editingProductId}`, {
-          method: 'PUT',
+      const persistedProductId = editingProductId && /^[a-f\d]{24}$/i.test(editingProductId)
+        ? editingProductId
+        : null;
+      const response = await fetch(
+        persistedProductId
+          ? `${API_BASE_URL}/api/products/${persistedProductId}`
+          : `${API_BASE_URL}/api/products`,
+        {
+          method: persistedProductId ? 'PUT' : 'POST',
           headers: await getAdminAuthHeaders(),
           body: JSON.stringify(newProductData)
-        });
-
-        if (res.ok) {
-          setProducts(currentProducts => currentProducts.map(p => 
-            p.id === editingProductId ? { ...p, ...newProductData } : p
-          ));
-          showToast('Product updated successfully in backend database!');
-        } else {
-          setProducts(currentProducts => currentProducts.map(p => 
-            p.id === editingProductId ? { ...p, ...newProductData } : p
-          ));
-          showToast('Product updated locally!');
         }
-      } else {
-        const res = await fetch(`${API_BASE_URL}/api/products`, {
-          method: 'POST',
-          headers: await getAdminAuthHeaders(),
-          body: JSON.stringify(newProductData)
-        });
+      );
+      const responseData = await response.json() as ApiProduct & { message?: string };
 
-        const data = await res.json();
-        const createdProduct: Product = {
-          id: data._id || data.product?._id || `prod-${Date.now()}`,
-          ...newProductData,
-          inStock: true
-        };
+      if (!response.ok) {
+        throw new Error(responseData.message || `Product save failed (HTTP ${response.status}).`);
+      }
+      if (typeof responseData._id !== 'string') {
+        throw new Error('The server did not confirm the saved product.');
+      }
 
-        setProducts(currentProducts => [createdProduct, ...currentProducts]);
-        showToast('New product added to database!');
-      }
-    } catch (err) {
-      console.error('Server error on product save:', err);
-      if (editingProductId) {
-        setProducts(currentProducts => currentProducts.map(p => 
-          p.id === editingProductId ? { ...p, ...newProductData } : p
-        ));
-      } else {
-        setProducts(currentProducts => [{
-          id: `prod-${Date.now()}`,
-          ...newProductData,
-          inStock: true
-        }, ...currentProducts]);
-      }
-      showToast('Updated locally (Backend unreachable)', 'info');
+      const savedProduct = mapApiProduct(responseData);
+      setProducts(currentProducts => editingProductId
+        ? currentProducts.map(product =>
+          product.id === editingProductId ? savedProduct : product
+        )
+        : [savedProduct, ...currentProducts]
+      );
+      showToast(editingProductId
+        ? 'Product updated successfully in the database!'
+        : 'New product added to the database!');
+      setIsProductFormOpen(false);
+    } catch (error) {
+      console.error('Product save error:', error);
+      showToast(error instanceof Error ? error.message : 'Could not save product.', 'error');
     }
-
-    setIsProductFormOpen(false);
   };
 
   const deleteProduct = async (productId: string) => {
@@ -1087,24 +1232,27 @@ export default function App() {
 
     if (window.confirm(`Are you sure you want to delete "${product.name}"?`)) {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/products/${productId}`,
-          {
-            method: 'DELETE',
-            headers: await getAdminAuthHeaders()
+        if (/^[a-f\d]{24}$/i.test(productId)) {
+          const response = await fetch(
+            `${API_BASE_URL}/api/products/${productId}`,
+            {
+              method: 'DELETE',
+              headers: await getAdminAuthHeaders()
+            }
+          );
+
+          if (!response.ok) {
+            throw new Error(`Product delete failed (HTTP ${response.status}).`);
           }
-        );
-
-        if (!response.ok) {
-          throw new Error('Product delete failed');
         }
-      } catch (err) {
-        console.error('Backend delete error:', err);
-      }
 
-      setProducts(currentProducts => currentProducts.filter(p => p.id !== productId));
-      setCart(currentCart => currentCart.filter(item => item.id !== productId));
-      showToast('Product removed from catalog', 'info');
+        setProducts(currentProducts => currentProducts.filter(p => p.id !== productId));
+        setCart(currentCart => currentCart.filter(item => item.id !== productId));
+        showToast('Product removed from catalog', 'info');
+      } catch (error) {
+        console.error('Product deletion error:', error);
+        showToast(error instanceof Error ? error.message : 'Could not delete product.', 'error');
+      }
     }
   };
 
@@ -2016,7 +2164,11 @@ export default function App() {
                     </div>
 
                     <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-                      {orders.map((o) => (
+                      {isLoadingOrders ? (
+                        <p className="text-center text-sm text-zinc-400 py-8">Loading orders...</p>
+                      ) : orders.length === 0 ? (
+                        <p className="text-center text-sm text-zinc-500 py-8">No orders found.</p>
+                      ) : orders.map((o) => (
                         <div key={o.id} className="bg-zinc-950 border border-zinc-800 p-4 rounded-xl text-xs space-y-2">
                           <div className="flex justify-between font-bold text-amber-400">
                             <span>Order #{o.id} - {o.customerName} ({o.phone})</span>

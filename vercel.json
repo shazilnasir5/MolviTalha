@@ -1,29 +1,13 @@
 
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "app": {
-      "root": "fronted",
-      "framework": "vite"
-    },
-    "ecommerce-backend": {
-  "root": "ecommerce-backend",
-  "entrypoint": "server.js",
-  "framework": "express"
-}
-  },
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "fronted/dist",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": {
-        "service": "ecommerce-backend"
-      }
-    },
-    {
       "source": "/(.*)",
-      "destination": {
-        "service": "app"
-      }
+      "destination": "/index.html"
     }
   ]
 }

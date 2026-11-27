@@ -1,0 +1,20 @@
+{
+  "name": "molvitalha",
+  "private": true,
+  "workspaces": [
+    "fronted",
+    "ecommerce-backend"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
+  },
+  "scripts": {
+    "build": "npm run build --workspace=molvitalha-luxury-e-commerce",
+    "typecheck": "npm run typecheck --workspace=molvitalha-luxury-e-commerce"
+  }
+}
