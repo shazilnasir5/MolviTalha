@@ -19,10 +19,12 @@ Use these settings for the existing `molvitalha.vercel.app` project:
 - **Output Directory:** `fronted/dist`.
 
 The checked-in `vercel.json` sets the framework, build command, output directory,
-and SPA fallback. Vercel discovers `api/[...path].js` as a serverless function;
-the SPA fallback serves `index.html` for client-side page refreshes and does not
-replace API function routes. The Express app exports the application and only
-opens a listening port when run directly for local development.
+and SPA fallback. The fallback explicitly excludes `/api` and all `/api/...`
+paths, so API requests cannot be rewritten to the frontend HTML. Vercel
+discovers `api/[...path].js` as a serverless function; it exports the existing
+Express application, which handles the API routes and returns JSON for unknown
+API paths. The Express app only opens a listening port when run directly for
+local development.
 
 ## Environment variables
 
